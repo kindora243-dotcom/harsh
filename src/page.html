@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Landing</title>
+<style>/*STYLE*/</style>
+</head>
+<body class="loading">
+
+<!-- loader -->
+<div class="loader" aria-hidden="true">
+  <svg viewBox="0 0 100 100"><circle class="lt" cx="50" cy="50" r="40"/><circle class="lp" cx="50" cy="50" r="40"/></svg>
+  <span class="lb"></span>
+</div>
+
+<!-- fixed 3D stage -->
+<canvas id="scene" aria-hidden="true"></canvas>
+<div class="scrim" aria-hidden="true"></div>
+<div class="fog" aria-hidden="true"></div>
+
+<!-- hero chrome: hairline frame + corner marks -->
+<div class="chrome" aria-hidden="true">
+  <div class="frame"></div>
+  <span class="mark tl"></span><span class="mark tr"></span><span class="mark bl"></span><span class="mark br"></span>
+  <div class="meta tl"><i></i><i></i></div>
+  <div class="meta tr"><i></i></div>
+  <div class="meta bl"><b></b><b></b><b></b></div>
+  <div class="meta rt"><i></i></div>
+</div>
+
+<!-- top bar -->
+<header class="hud">
+  <a class="logo" href="#" aria-label="Home"><svg viewBox="0 0 40 40"><path class="lg1" d="M8 20a12 12 0 1 1 24 0a12 12 0 1 1-24 0"/><circle class="lg2" cx="20" cy="20" r="4"/></svg></a>
+  <button class="menu" aria-label="Menu"><span></span><span></span><span></span></button>
+</header>
+
+<!-- glass rail with progress dots -->
+<aside class="rail" aria-hidden="true">
+  <b></b>
+  <i></i><i></i><i></i><i></i><i></i><i></i>
+</aside>
+
+<div class="cursor" aria-hidden="true"></div>
+
+<main>
+  <!-- HERO -->
+  <section class="hero">
+    <div class="sig" aria-hidden="true">
+      <svg viewBox="0 0 520 140">
+        <path class="s1" d="M20 92c30-60 60-74 74-58s-18 70-40 62 38-74 70-70 6 66 30 64 40-60 64-58 0 56 22 54 34-46 52-44-4 40 14 40 30-34 48-30 10 30 30 28 50-20 80-22"/>
+        <path class="s2" d="M120 118c80-10 200-12 330-4"/>
+      </svg>
+      <span class="spark sp1"></span><span class="spark sp2"></span><span class="spark sp3"></span>
+    </div>
+    <div class="cue" aria-hidden="true"><span></span></div>
+  </section>
+
+  <!-- TIMELINE: one entry per camera stop -->
+  <section class="timeline">
+    <article class="entry" style="--a:#ff7a59">
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 48 48"><path d="M24 6l4.5 12.5L41 24l-12.5 4.5L24 41l-4.5-12.5L7 24l12.5-5.5z"/></svg></div>
+        <div class="row"><u style="--w:62%"></u></div>
+        <div class="row"><u class="dim" style="--w:92%"></u></div>
+        <div class="row"><u class="dim" style="--w:74%"></u></div>
+        <div class="chips"><i></i><i></i><i></i></div>
+        <div class="meter"><span></span></div>
+      </div>
+    </article>
+    <article class="entry" style="--a:#ffd166">
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="7"/><ellipse cx="24" cy="24" rx="19" ry="8"/></svg></div>
+        <div class="row"><u style="--w:54%"></u></div>
+        <div class="row"><u class="dim" style="--w:88%"></u></div>
+        <div class="row"><u class="dim" style="--w:66%"></u></div>
+        <div class="chips"><i></i><i></i><i></i><i></i></div>
+        <div class="meter"><span></span></div>
+      </div>
+    </article>
+    <article class="entry" style="--a:#7cc6fe">
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 48 48"><path d="M4 28c5-10 10-10 15 0s10 10 15 0 10-10 15 0"/><path d="M4 18c5-10 10-10 15 0s10 10 15 0 10-10 15 0"/></svg></div>
+        <div class="row"><u style="--w:70%"></u></div>
+        <div class="row"><u class="dim" style="--w:84%"></u></div>
+        <div class="row"><u class="dim" style="--w:58%"></u></div>
+        <div class="chips"><i></i><i></i></div>
+        <div class="meter"><span></span></div>
+      </div>
+    </article>
+    <article class="entry" style="--a:#b39ddb">
+      <div class="card">
+        <div class="ic"><svg viewBox="0 0 48 48"><path d="M24 40S8 30 8 18a8 8 0 0 1 16-2 8 8 0 0 1 16 2c0 12-16 22-16 22z"/></svg></div>
+        <div class="row"><u style="--w:58%"></u></div>
+        <div class="row"><u class="dim" style="--w:90%"></u></div>
+        <div class="row"><u class="dim" style="--w:70%"></u></div>
+        <div class="chips"><i></i><i></i><i></i></div>
+        <div class="meter"><span></span></div>
+      </div>
+    </article>
+  </section>
+
+  <!-- WORKS: pinned panel, horizontal gallery -->
+  <section class="works">
+    <div class="pin">
+      <div class="whead" aria-hidden="true"><u></u><u class="dim"></u></div>
+      <div class="track">
+        <a class="wcard art1" href="#" aria-label="Work 1"><div class="art"><i></i><i></i><i></i><b></b></div><span class="play"></span></a>
+        <a class="wcard art2" href="#" aria-label="Work 2"><div class="art"><i></i><i></i><i></i><b></b></div><span class="play"></span></a>
+        <a class="wcard art3" href="#" aria-label="Work 3"><div class="art"><i></i><i></i><i></i><b></b></div><span class="play"></span></a>
+        <a class="wcard art4" href="#" aria-label="Work 4"><div class="art"><i></i><i></i><i></i><b></b></div><span class="play"></span></a>
+      </div>
+      <div class="wprog" aria-hidden="true"><span></span></div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer>
+    <svg class="wave" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60 C150 0 300 120 450 60 S750 0 900 60 1050 120 1200 60"/></svg>
+    <div class="foot">
+      <a class="logo" href="#" aria-label="Home"><svg viewBox="0 0 40 40"><path class="lg1" d="M8 20a12 12 0 1 1 24 0a12 12 0 1 1-24 0"/><circle class="lg2" cx="20" cy="20" r="4"/></svg></a>
+      <div class="socials">
+        <a href="#" aria-label="Social 1"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/></svg></a>
+        <a href="#" aria-label="Social 2"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="3"/></svg></a>
+        <a href="#" aria-label="Social 3"><svg viewBox="0 0 24 24"><path d="M12 6l6.5 11h-13z"/></svg></a>
+        <a href="#" aria-label="Social 4"><svg viewBox="0 0 24 24"><path d="M12 19s-6.5-4-6.5-8.6A3.5 3.5 0 0 1 12 8.6a3.5 3.5 0 0 1 6.5 1.8C18.5 15 12 19 12 19z"/></svg></a>
+      </div>
+      <button class="top" aria-label="Back to top"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+    </div>
+  </footer>
+</main>
+
+<script>/*SCRIPT*/</script>
+</body>
+</html>
