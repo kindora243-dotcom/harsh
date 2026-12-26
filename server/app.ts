@@ -24,7 +24,8 @@ export function createApp(db: Db, opts: { rateLimits?: boolean; trustProxy?: num
     if (!["GET", "HEAD"].includes(req.method) && req.get("x-schoolhub") !== "1") throw new HttpError(403, "Request blocked.");
     next();
   });
-  api.get("/health", async (_req, res) => { await db.query("select 1"); res.json({ ok: true }); });
+  // Hosts poll this constantly, so it must not touch the database: that would keep a sleeping free-tier database awake.
+  api.get("/health", (_req, res) => { res.json({ ok: true }); });
   api.use(express.json({ limit: "200kb" }));
   api.use(loadUser(db));
   api.use(authRoutes(db, opts.rateLimits ?? true));

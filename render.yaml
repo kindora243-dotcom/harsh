@@ -1,0 +1,20 @@
+# Render Blueprint. See docs/HOSTING.md
+services:
+  - type: web
+    name: schoolhub
+    runtime: node
+    plan: free
+    region: singapore
+    branch: claude/optimistic-hypatia-9tdqek
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.24.0
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY # proxies in front of the app on Render, used for sign-in rate limits
+        value: "3"
+      - key: DATABASE_URL # pasted into Render when the Blueprint is created, never stored here
+        sync: false
