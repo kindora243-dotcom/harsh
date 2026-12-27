@@ -7,5 +7,5 @@
     "noUnusedLocals": true, "noUncheckedIndexedAccess": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["server", "src", "test", "e2e", "scripts", "vite.config.ts"]
+  "include": ["server", "src", "test", "e2e", "scripts", "vite.config.ts", "vitest.config.ts"]
 }
