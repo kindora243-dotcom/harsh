@@ -1,17 +1,23 @@
 import { POSES, SETS, SIDES, AutoShutter, allVisible, hintFor, limbVector, matchPose, targetFor } from './pose.js';
+import { PlaceTracker, placeScores } from './place.js';
 
 const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const PLACE_MODEL = 'https://storage.googleapis.com/mediapipe-models/image_embedder/mobilenet_v3_small/float32/1/mobilenet_v3_small.tflite';
+const LOOK_EVERY_MS = 1000;
 const $ = (id) => document.getElementById(id);
 const video = $('video');
 const overlay = $('overlay');
 const ctx = overlay.getContext('2d');
 const shutter = new AutoShutter();
+const tracker = new PlaceTracker();
 
-let landmarker, audio, stream;
+let landmarker, embedder, audio, stream;
 let facing = 'user';
 let index = 0;
-let poses = POSES; // the poses for the chosen place or style
+let poses = SETS.Style.Photo; // the poses for the current place or style
+let place = null; // the detected place, in automatic mode
+let lastLook = 0;
 let mirrored = false;
 let voice = true;
 let running = false;
@@ -23,10 +29,23 @@ let count = 0;
 async function loadModel() {
   const { FilesetResolver, PoseLandmarker } = await import(`${CDN}/vision_bundle.mjs`);
   const files = await FilesetResolver.forVisionTasks(`${CDN}/wasm`);
+  loadPlaceModel(files); // not awaited: poses work without it
   const create = (delegate) => PoseLandmarker.createFromOptions(files, {
     baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numPoses: 1,
   });
   return create('GPU').catch(() => create('CPU'));
+}
+
+async function loadPlaceModel(files) {
+  try {
+    const { ImageEmbedder } = await import(`${CDN}/vision_bundle.mjs`);
+    embedder = await ImageEmbedder.createFromOptions(files, {
+      baseOptions: { modelAssetPath: PLACE_MODEL, delegate: 'CPU' }, runningMode: 'VIDEO',
+    });
+  } catch (err) {
+    console.warn('Place detection is off:', err);
+    $('auto').textContent = 'Auto place: unavailable';
+  }
 }
 
 async function openCamera() {
@@ -38,6 +57,7 @@ async function openCamera() {
   video.srcObject = stream;
   await video.play();
   $('stage').classList.toggle('mirror', facing === 'user');
+  tracker.reset(); // the other camera sees something else
 }
 
 function explain(err) {
@@ -64,13 +84,13 @@ function beep() {
   osc.stop(audio.currentTime + 0.15);
 }
 
-function setPose(i) {
+function setPose(i, intro = '') {
   index = i % poses.length;
   mirrored = false;
   hint = '';
   shutter.reset();
   $('name').textContent = `${index + 1}/${poses.length}  ${poses[index].name}`;
-  say(poses[index].name);
+  say(intro + poses[index].name);
 }
 
 function show(text, green, progress = 0) {
@@ -156,12 +176,26 @@ function coach(text, now) {
   if (now - hintSince > 700 && now - lastSpoken > 4000) say(text);
 }
 
+// Looks at the background about once a second and switches to poses that suit it.
+function detectPlace(now) {
+  if (!embedder || $('set').value !== 'auto' || now - lastLook < LOOK_EVERY_MS) return;
+  lastLook = now;
+  const scores = placeScores(embedder.embedForVideo(video, now).embeddings[0].floatEmbedding);
+  const seen = tracker.add(scores);
+  if (!seen || seen === place || shutter.green) return; // never switch during a hold
+  place = seen;
+  poses = SETS.Place[place];
+  $('auto').textContent = `Auto: ${place}`;
+  setPose(0, `${place}. `);
+}
+
 function processFrame(now) {
   const w = video.videoWidth, h = video.videoHeight;
   if (overlay.width !== w || overlay.height !== h) { overlay.width = w; overlay.height = h; }
   const found = landmarker.detectForVideo(video, now).landmarks[0];
   if (now < pauseUntil) return;
   if (shutter.done) setPose(index + 1);
+  detectPlace(now);
 
   const pose = poses[index];
   const pts = found?.map((p) => ({ x: p.x * w, y: p.y * h, visibility: p.visibility }));
@@ -226,7 +260,14 @@ for (const [kind, sets] of Object.entries(SETS)) {
 }
 $('set').onchange = () => {
   const [kind, name] = $('set').value.split('/');
-  poses = name ? SETS[kind][name] : POSES;
+  if (kind === 'auto') {
+    place = null;
+    tracker.reset();
+    poses = SETS.Style.Photo;
+    if (embedder) $('auto').textContent = 'Auto: finding your place';
+  } else {
+    poses = name ? SETS[kind][name] : POSES;
+  }
   pauseUntil = 0;
   setPose(0);
 };

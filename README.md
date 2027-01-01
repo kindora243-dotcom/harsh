@@ -5,8 +5,9 @@ A camera page that shows you a pose and takes the photo for you.
 - **Red**: your pose does not match yet. One hint at a time tells you what to fix.
 - **Green**: you match. Hold still for 0.8 seconds and the photo is taken automatically.
 
-There are 22 poses. Use the menu at the top to pick where you are (Beach, Mountain, City street,
-Landmark, Wall, Stairs, Café or indoors, Park) or a style (Photo, Gym, Dance, Yoga). Either mirror image of a pose counts. If you are stuck for 8 seconds, the match
+There are 22 poses. The app detects where you are and suggests poses for that place: Beach,
+Mountain, City street, Landmark, Wall, Stairs, Café or indoors, or Park. Until it is sure, it shows
+general photo poses. You can also pick the place, or a style (Photo, Gym, Dance, Yoga), from the menu. Either mirror image of a pose counts. If you are stuck for 8 seconds, the match
 gets a little easier. Video is processed in the browser and photos are not uploaded. An internet
 connection is needed to load the pose model.
 
@@ -18,6 +19,16 @@ python3 -m http.server 8000
 
 Open http://localhost:8000. To use it on a phone, host it on an `https://` address (GitHub Pages
 works), because browsers block the camera on plain `http://`.
+
+## How place detection works
+
+Once a second, a small image model (MobileNetV3, about 4 MB) describes the camera picture, and the
+weights in `place-model.js` turn that into a score for each place. They were trained on 3,600
+[Open Images](https://storage.googleapis.com/openimages/web/index.html) photos (labels CC BY 4.0).
+
+On 861 other Open Images photos it was sure about 76% of them, and right on 93% of those. When it is
+not sure, the app does not guess. Wall and Stairs are the weakest places. It picks the closest of
+these eight, so somewhere else entirely can be mislabelled; choose from the menu if so.
 
 ## Change it
 

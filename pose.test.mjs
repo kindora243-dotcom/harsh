@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { POSES, SETS, SIDES, AutoShutter, allVisible, hintFor, limbVector, matchPose, targetFor } from './pose.js';
+import { PlaceTracker, placeScores } from './place.js';
+import { PLACE_NAMES } from './place-model.js';
 
 // Builds body points that hold a pose exactly.
 function body(pose, { mirrored = false, size = 100 } = {}) {
@@ -81,4 +83,27 @@ test('gets easier when stuck, but not for a wrong pose', () => {
     assert.equal(wrong.update(50, t).green, false);
   }
   assert.ok(nearClicked);
+});
+
+test('every detectable place has poses', () => {
+  for (const name of PLACE_NAMES) assert.ok(SETS.Place[name]?.length, name);
+});
+
+test('place scores are probabilities', () => {
+  const scores = placeScores(Array.from({ length: 1024 }, (_, i) => Math.sin(i)));
+  assert.equal(scores.length, PLACE_NAMES.length);
+  assert.ok(Math.abs(scores.reduce((a, b) => a + b) - 1) < 1e-9);
+});
+
+test('place needs several confident looks and ignores one odd frame', () => {
+  const only = (i) => PLACE_NAMES.map((_, j) => (i === j ? 1 : 0));
+  const t = new PlaceTracker();
+  assert.equal(t.add(only(0)), null);
+  assert.equal(t.add(only(0)), null);
+  assert.equal(t.add(only(0)), PLACE_NAMES[0]);
+  assert.equal(t.add(only(1)), PLACE_NAMES[0]);
+  for (let i = 0; i < 5; i++) t.add(only(1));
+  assert.equal(t.add(only(1)), PLACE_NAMES[1]);
+  const unsure = new PlaceTracker();
+  for (let i = 0; i < 9; i++) assert.equal(unsure.add(PLACE_NAMES.map(() => 1 / PLACE_NAMES.length)), null);
 });
