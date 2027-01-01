@@ -14,7 +14,7 @@ const ctx = overlay.getContext('2d');
 const shutter = new AutoShutter();
 const tracker = new PlaceTracker();
 
-let landmarker, embedder, audio, stream;
+let landmarker, embedder, stream;
 let facing = 'user';
 let index = 0;
 let poses = SETS.Style.Photo; // the poses for the current place or style
@@ -68,17 +68,6 @@ function explain(err) {
   return `Could not start: ${err.message}`;
 }
 
-function beep() {
-  const osc = audio.createOscillator();
-  const gain = audio.createGain();
-  osc.frequency.value = 1200;
-  gain.gain.setValueAtTime(0.25, audio.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.15);
-  osc.connect(gain).connect(audio.destination);
-  osc.start();
-  osc.stop(audio.currentTime + 0.15);
-}
-
 function setPose(i) {
   index = i % poses.length;
   free = false;
@@ -116,7 +105,6 @@ function takePhoto() {
   }, 'image/jpeg', 0.92);
   $('empty').hidden = true;
   $('finish').textContent = `Photos (${n})`;
-  beep();
   $('flash').classList.remove('on');
   void $('flash').offsetWidth; // restart the animation
   $('flash').classList.add('on');
@@ -226,8 +214,6 @@ $('go').onclick = async () => {
   $('error').textContent = '';
   $('go').textContent = 'Loading…';
   try {
-    audio ??= new AudioContext(); // phones only allow sound that starts from a tap
-    audio.resume();
     await openCamera();
     landmarker ??= await loadModel();
     $('start').hidden = true;
