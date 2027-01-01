@@ -1,10 +1,12 @@
-import { POSES, SETS, SIDES, AutoShutter, allVisible, hintFor, limbVector, matchPose, targetFor } from './pose.js';
+import { POSES, SETS, AutoShutter, allVisible, hintFor, matchPose } from './pose.js';
 import { PlaceTracker, placeScores } from './place.js';
+import { drawCard, drawFigure, standing } from './figure.js';
 
 const CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 const PLACE_MODEL = 'https://storage.googleapis.com/mediapipe-models/image_embedder/mobilenet_v3_small/float32/1/mobilenet_v3_small.tflite';
 const LOOK_EVERY_MS = 1000;
+const IDEAS = 5; // cards shown at a time
 const $ = (id) => document.getElementById(id);
 const video = $('video');
 const overlay = $('overlay');
@@ -18,6 +20,8 @@ let index = 0;
 let poses = SETS.Style.Photo; // the poses for the current place or style
 let place = null; // the detected place, in automatic mode
 let lastLook = 0;
+let free = false; // "No pose" is chosen: no outline, and the user presses the shutter
+let picked = false; // the user chose this pose, so a change of place must wait
 let mirrored = false;
 let voice = true;
 let running = false;
@@ -86,15 +90,20 @@ function beep() {
 
 function setPose(i, intro = '') {
   index = i % poses.length;
+  free = false;
+  picked = false;
+  pauseUntil = 0;
   mirrored = false;
   hint = '';
   shutter.reset();
-  $('name').textContent = `${index + 1}/${poses.length}  ${poses[index].name}`;
+  $('name').textContent = poses[index].name;
   say(intro + poses[index].name);
+  showIdeas();
 }
 
 function show(text, green, progress = 0) {
   document.documentElement.classList.toggle('green', green);
+  document.documentElement.classList.toggle('free', free);
   if ($('status').textContent !== text) $('status').textContent = text;
   $('fill').style.width = `${progress * 100}%`;
 }
@@ -105,7 +114,7 @@ function takePhoto() {
   shot.height = video.videoHeight;
   shot.getContext('2d').drawImage(video, 0, 0); // the clean frame, without the outline
   const n = ++count;
-  const name = poses[index].name;
+  const name = free ? 'photo' : poses[index].name;
   shot.toBlob((blob) => {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
@@ -124,50 +133,44 @@ function takePhoto() {
   $('flash').classList.add('on');
 }
 
-// Draws the target pose on the user's own shoulders and hips, at their size.
+// Draws the pose over the user's own shoulders and hips, or mid-screen when nobody is in view.
 function drawOutline(pose, pts, green) {
   const w = overlay.width, h = overlay.height;
   ctx.clearRect(0, 0, w, h);
-  let at;
-  if (pts) {
-    at = (i) => pts[i];
-  } else { // nobody in view: show the pose in the middle of the screen
-    const u = h * 0.2;
-    const base = {
-      11: [0.33, -1], 12: [-0.33, -1], 23: [0.2, 0], 24: [-0.2, 0],
-    };
-    at = (i) => ({ x: w / 2 + base[i][0] * u, y: h * 0.52 + base[i][1] * u });
+  drawFigure(ctx, pose, pts ?? standing(w / 2, h * 0.58, h * 0.2), mirrored, green ? '#22d35e' : '#ff3b30');
+}
+
+// Fills the Pose ideas panel with the group of cards that holds the current pose.
+function showIdeas() {
+  const first = Math.floor(index / IDEAS) * IDEAS;
+  const scene = $('set').value === 'auto' ? place : $('set').value.replace('Place/', '');
+  const key = `${scene}|${poses.length}|${first}`;
+  if ($('cards').dataset.key !== key) {
+    $('cards').dataset.key = key;
+    const cards = poses.slice(first, first + IDEAS).map((pose, i) => {
+      const card = document.createElement('button');
+      const picture = document.createElement('canvas');
+      picture.width = 180;
+      picture.height = 240;
+      drawCard(picture, pose, scene);
+      card.append(picture, pose.name);
+      card.onclick = () => { setPose(first + i); picked = true; };
+      return card;
+    });
+    $('cards').replaceChildren($('none'), ...cards);
+    $('cards').scrollTo(0, 0);
+    $('refresh').disabled = poses.length <= IDEAS;
   }
-  const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-  const neck = mid(at(11), at(12));
-  const hips = mid(at(23), at(24));
-  const torso = Math.hypot(neck.x - hips.x, neck.y - hips.y);
-  ctx.strokeStyle = ctx.fillStyle = green ? '#22d35e' : '#ff3b30';
-  ctx.globalAlpha = 0.6;
-  ctx.lineWidth = torso * 0.16;
-  ctx.lineCap = ctx.lineJoin = 'round';
-  ctx.beginPath();
-  for (const [a, b] of [[11, 12], [12, 24], [24, 23], [23, 11]]) {
-    ctx.moveTo(at(a).x, at(a).y);
-    ctx.lineTo(at(b).x, at(b).y);
-  }
-  for (const [side, s] of Object.entries(SIDES)) {
-    for (const kind of pose.legs ? ['arm', 'leg'] : ['arm']) {
-      const lengths = kind === 'arm' ? [0.58, 0.52] : [0.8, 0.8];
-      let p = at(s[kind][0]);
-      ctx.moveTo(p.x, p.y);
-      targetFor(pose, kind, side, mirrored).forEach((deg, part) => {
-        const v = limbVector(deg, s.out);
-        p = { x: p.x + v.x * torso * lengths[part], y: p.y + v.y * torso * lengths[part] };
-        ctx.lineTo(p.x, p.y);
-      });
-    }
-  }
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(neck.x, neck.y - torso * 0.42, torso * 0.2, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.globalAlpha = 1;
+  [...$('cards').children].forEach((card, i) => {
+    const on = free ? i === 0 : i === index - first + 1;
+    if (on && card.ariaPressed !== 'true') card.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    card.ariaPressed = on;
+  });
+}
+
+function usePoses(list, intro) {
+  poses = list;
+  if (free) { index = 0; showIdeas(); } else setPose(0, intro);
 }
 
 function coach(text, now) {
@@ -182,11 +185,10 @@ function detectPlace(now) {
   lastLook = now;
   const scores = placeScores(embedder.embedForVideo(video, now).embeddings[0].floatEmbedding);
   const seen = tracker.add(scores);
-  if (!seen || seen === place || shutter.green) return; // never switch during a hold
+  if (!seen || seen === place || picked || shutter.green) return; // never switch during a hold
   place = seen;
-  poses = SETS.Place[place];
   $('auto').textContent = `Auto: ${place}`;
-  setPose(0, `${place}. `);
+  usePoses(SETS.Place[place], `${place}. `);
 }
 
 function processFrame(now) {
@@ -197,10 +199,14 @@ function processFrame(now) {
   if (shutter.done) setPose(index + 1);
   detectPlace(now);
 
+  if (free) {
+    ctx.clearRect(0, 0, w, h);
+    show('Tap the button to take a photo', false);
+    return;
+  }
   const pose = poses[index];
   const pts = found?.map((p) => ({ x: p.x * w, y: p.y * h, visibility: p.visibility }));
-  const visible = pts && allVisible(pose, pts, w, h);
-  const match = visible ? matchPose(pose, pts, mirrored) : null;
+  const match = pts ? matchPose(pose, pts, mirrored, (m) => allVisible(pose, pts, w, h, m)) : null;
   if (match) mirrored = match.mirrored;
   const state = shutter.update(match ? match.score : null, now);
   drawOutline(pose, pts, state.green);
@@ -213,7 +219,7 @@ function processFrame(now) {
     show('✓ Hold still', true, state.progress);
   } else {
     const text = match ? hintFor(match.worst)
-      : pose.legs ? 'Step back: show your whole body' : 'Step back: show both arms';
+      : pose.legs ? 'Step back: show your whole body' : pose.style === 'Selfie' ? 'Show your free arm' : 'Step back: show both arms';
     show(text, false);
     coach(text, now);
   }
@@ -260,16 +266,16 @@ for (const [kind, sets] of Object.entries(SETS)) {
 }
 $('set').onchange = () => {
   const [kind, name] = $('set').value.split('/');
+  let list = POSES;
   if (kind === 'auto') {
     place = null;
     tracker.reset();
-    poses = SETS.Style.Photo;
+    list = SETS.Style.Photo;
     if (embedder) $('auto').textContent = 'Auto: finding your place';
-  } else {
-    poses = name ? SETS[kind][name] : POSES;
+  } else if (name) {
+    list = SETS[kind][name];
   }
-  pauseUntil = 0;
-  setPose(0);
+  usePoses(list);
 };
 $('flip').onclick = async () => {
   const before = facing;
@@ -291,6 +297,22 @@ $('voice').onclick = () => {
   $('voice').setAttribute('aria-pressed', voice);
 };
 $('shoot').onclick = takePhoto;
-$('skip').onclick = () => { pauseUntil = 0; setPose(index + 1); };
+$('none').onclick = () => {
+  free = true;
+  picked = false;
+  pauseUntil = 0;
+  shutter.reset();
+  window.speechSynthesis?.cancel();
+  $('name').textContent = 'No pose';
+  showIdeas();
+};
+$('refresh').onclick = () => {
+  const next = (Math.floor(index / IDEAS) + 1) * IDEAS;
+  setPose(next < poses.length ? next : 0);
+};
+$('ideas').onclick = () => {
+  $('panel').hidden = !$('panel').hidden;
+  $('ideas').ariaExpanded = !$('panel').hidden;
+};
 $('finish').onclick = () => { running = false; window.speechSynthesis?.cancel(); $('gallery').hidden = false; };
 $('back').onclick = () => { $('gallery').hidden = true; if (!shutter.done) shutter.reset(); resume(); };

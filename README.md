@@ -5,9 +5,10 @@ A camera page that shows you a pose and takes the photo for you.
 - **Red**: your pose does not match yet. One hint at a time tells you what to fix.
 - **Green**: you match. Hold still for 0.8 seconds and the photo is taken automatically.
 
-There are 22 poses. The app detects where you are and suggests poses for that place: Beach,
+The Pose ideas panel shows cards to choose from: tap one to use it, Refresh for more, or No pose to
+shoot freely. There are 30 poses. The app detects where you are and suggests poses for that place: Beach,
 Mountain, City street, Landmark, Wall, Stairs, Café or indoors, or Park. Until it is sure, it shows
-general photo poses. You can also pick the place, or a style (Photo, Gym, Dance, Yoga), from the menu. Either mirror image of a pose counts. If you are stuck for 8 seconds, the match
+general photo poses. You can also pick the place, or a style (Photo, Selfie, Gym, Dance, Yoga), from the menu. Either mirror image of a pose counts. If you are stuck for 8 seconds, the match
 gets a little easier. Video is processed in the browser and photos are not uploaded. An internet
 connection is needed to load the pose model.
 
@@ -32,7 +33,8 @@ these eight, so somewhere else entirely can be mislabelled; choose from the menu
 
 ## Change it
 
-Poses are the `POSES` list in `pose.js`, and `PLACES` says which suit each location. Match strictness (`GREEN_AT`) and hold time (`HOLD_MS`)
+Poses are the `POSES` list in `pose.js`, and `PLACES` says which suit each location. The
+line drawings are generated from the same numbers in `figure.js`. Match strictness (`GREEN_AT`) and hold time (`HOLD_MS`)
 are in the same file.
 
 Run the tests with `node --test`.

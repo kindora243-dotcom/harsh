@@ -10,7 +10,7 @@ function body(pose, { mirrored = false, size = 100 } = {}) {
   const start = { 11: [33, 0], 12: [-33, 0], 23: [20, 100], 24: [-20, 100] };
   for (const [side, s] of Object.entries(SIDES)) {
     for (const kind of ['arm', 'leg']) {
-      const target = kind === 'leg' && !pose.legs ? [0, 0] : targetFor(pose, kind, side, mirrored);
+      const target = kind === 'leg' && !pose.legs ? [0, 0] : targetFor(pose, kind, side, mirrored) ?? [0, 0];
       const [x, y] = start[s[kind][0]];
       let p = { x: 500 + (x * size) / 100, y: 400 + (y * size) / 100 };
       pts[s[kind][0]] = p;
@@ -106,4 +106,16 @@ test('place needs several confident looks and ignores one odd frame', () => {
   assert.equal(t.add(only(1)), PLACE_NAMES[1]);
   const unsure = new PlaceTracker();
   for (let i = 0; i < 9; i++) assert.equal(unsure.add(PLACE_NAMES.map(() => 1 / PLACE_NAMES.length)), null);
+});
+
+test('a selfie needs only the free arm in view, on either side', () => {
+  const pose = named('Selfie peace sign');
+  for (const mirrored of [false, true]) {
+    const pts = body(pose, { mirrored });
+    pts[mirrored ? 15 : 16] = { x: -50, y: 0 }; // the hand holding the phone
+    const m = matchPose(pose, pts, false, (v) => allVisible(pose, pts, 1000, 1000, v));
+    assert.equal(m.score, 100);
+    assert.equal(m.mirrored, mirrored);
+  }
+  assert.equal(matchPose(pose, body(pose), false, () => false), null);
 });

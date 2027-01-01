@@ -4,47 +4,61 @@
 //   0 = straight down, 90 = straight out to the side, 180 = straight up,
 //   negative = across the body. Directions work for any height or camera distance.
 // arms/legs are [side A, side B], each [upper, lower]. Either mirror image is accepted.
+// A null arm is ignored: it is holding the phone. `prop` poses need something to hold or lean on.
+// `reach` and `hold` only affect the drawing: arm lengths when a limb points at the camera, and a
+// cup or peace sign in the hand.
 export const POSES = [
-  { style: 'Photo', name: 'Hands on hips', arms: [[45, -40], [45, -40]] },
-  { style: 'Photo', name: 'One hand on hip', arms: [[45, -40], [8, 5]] },
-  { style: 'Photo', name: 'Hand on chin', arms: [[10, -150], [8, 5]] },
-  { style: 'Photo', name: 'Hand in hair', arms: [[125, -140], [8, 5]] },
-  { style: 'Photo', name: 'Hands behind head', arms: [[125, -140], [125, -140]] },
+  { style: 'Photo', name: 'Hands on hips', arms: [[45, -46], [45, -46]] },
+  { style: 'Photo', name: 'One hand on hip', arms: [[45, -46], [8, 5]] },
+  { style: 'Photo', name: 'Hand on chin', arms: [[10, -150], [8, 5]], reach: [0.4, 0.5] },
+  { style: 'Photo', name: 'Hand in hair', arms: [[135, -105], [8, 5]] },
+  { style: 'Photo', name: 'Hands behind head', arms: [[135, -105], [135, -105]] },
   { style: 'Photo', name: 'Big wave', arms: [[95, 165], [8, 5]] },
   { style: 'Photo', name: 'Victory V', arms: [[155, 155], [155, 155]] },
-  { style: 'Photo', name: 'One arm up', arms: [[165, 172], [45, -40]] },
+  { style: 'Photo', name: 'One arm up', arms: [[165, 172], [45, -46]] },
   { style: 'Photo', name: 'Point at the view', arms: [[95, 95], [8, 5]] },
-  { style: 'Photo', name: 'Hand on wall', arms: [[60, 130], [8, 5]] },
-  { style: 'Photo', name: 'Hand on railing', arms: [[40, 40], [8, 5]] },
+  { style: 'Photo', name: 'Hand on wall', arms: [[60, 130], [8, 5]], prop: true },
+  { style: 'Photo', name: 'Hand on railing', arms: [[40, 40], [8, 5]], prop: true },
+  { style: 'Photo', name: 'Hands on cheeks', arms: [[10, -155], [10, -155]], reach: [0.35, 0.45] },
+  { style: 'Photo', name: 'Arms crossed', arms: [[15, -92], [15, -92]] },
+  { style: 'Photo', name: 'Peace sign', arms: [[25, 165], [8, 5]], hold: 'peace' },
+  { style: 'Photo', name: 'Holding a coffee', arms: [[10, -90], [8, 5]], prop: true, reach: [0.5, 0.2], hold: 'cup' },
+  { style: 'Selfie', name: 'Selfie peace sign', arms: [[25, 165], null], hold: 'peace' },
+  { style: 'Selfie', name: 'Selfie hand on cheek', arms: [[10, -155], null], reach: [0.35, 0.45] },
+  { style: 'Selfie', name: 'Selfie with a coffee', arms: [[10, -90], null], reach: [0.5, 0.2], hold: 'cup' },
+  { style: 'Selfie', name: 'Selfie hand in hair', arms: [[135, -105], null] },
   { style: 'Gym', name: 'Double biceps', arms: [[90, 180], [90, 180]] },
-  { style: 'Gym', name: 'One-arm flex', arms: [[90, 180], [45, -40]] },
+  { style: 'Gym', name: 'One-arm flex', arms: [[90, 180], [45, -46]] },
   { style: 'Gym', name: 'Overhead press', arms: [[172, 180], [172, 180]] },
-  { style: 'Gym', name: 'Wide squat', arms: [[45, -40], [45, -40]], legs: [[60, 0], [60, 0]] },
+  { style: 'Gym', name: 'Wide squat', arms: [[45, -46], [45, -46]], legs: [[60, 0], [60, 0]] },
   { style: 'Dance', name: 'Arms wide', arms: [[90, 90], [90, 90]] },
   { style: 'Dance', name: 'Disco', arms: [[135, 135], [45, 45]] },
   { style: 'Dance', name: 'Robot', arms: [[90, 180], [90, 0]] },
   { style: 'Dance', name: 'Star', arms: [[123, 123], [123, 123]], legs: [[22, 22], [22, 22]] },
   { style: 'Yoga', name: 'Warrior', arms: [[90, 90], [90, 90]], legs: [[75, 5], [50, 50]] },
-  { style: 'Yoga', name: 'Tree', arms: [[165, -165], [165, -165]], legs: [[50, -60], [0, 0]] },
+  { style: 'Yoga', name: 'Tree', arms: [[160, -150], [160, -150]], legs: [[50, -60], [0, 0]] },
   { style: 'Yoga', name: 'Goddess', arms: [[90, 180], [90, 180]], legs: [[60, 0], [60, 0]] },
 ];
 
 // Poses that suit each place, by name, in the order they are suggested.
 export const PLACES = {
-  Beach: ['Arms wide', 'Hand in hair', 'Victory V', 'Star', 'Big wave'],
+  Beach: ['Arms wide', 'Hands on cheeks', 'Hand in hair', 'Peace sign', 'Victory V', 'Star'],
   Mountain: ['Point at the view', 'Victory V', 'Arms wide', 'Hands on hips', 'One arm up'],
-  'City street': ['One hand on hip', 'Hand in hair', 'Hand on chin', 'Big wave'],
+  'City street': ['One hand on hip', 'Arms crossed', 'Hand in hair', 'Peace sign', 'Hand on chin'],
   Landmark: ['Point at the view', 'Arms wide', 'Hands on hips', 'One arm up', 'Big wave'],
-  Wall: ['Hand on wall', 'One hand on hip', 'Hands behind head', 'Hand in hair'],
+  Wall: ['Hand on wall', 'Arms crossed', 'One hand on hip', 'Hands behind head', 'Hand in hair'],
   Stairs: ['Hand on railing', 'One hand on hip', 'Hands on hips', 'Hand on chin'],
-  'Café or indoors': ['Hand on chin', 'Hand in hair', 'One hand on hip', 'Hands behind head'],
+  'Café or indoors': ['Holding a coffee', 'Hands on cheeks', 'Hand on chin', 'Hand in hair', 'One hand on hip', 'Hands behind head'],
   Park: ['Big wave', 'Hands behind head', 'Tree', 'Star', 'Arms wide'],
 };
 
 // Every menu choice: { 'Place': { Beach: [poses] }, 'Style': { Photo: [poses] } }
 export const SETS = { Place: {}, Style: {} };
 for (const [place, names] of Object.entries(PLACES)) {
-  SETS.Place[place] = names.map((n) => POSES.find((p) => p.name === n));
+  const best = names.map((n) => POSES.find((p) => p.name === n));
+  // After the best ones for the place, Refresh goes on to poses that work anywhere.
+  const more = POSES.filter((p) => p.style === 'Photo' && !p.prop && !best.includes(p));
+  SETS.Place[place] = [...best, ...more];
 }
 for (const pose of POSES) (SETS.Style[pose.style] ??= []).push(pose);
 
@@ -66,17 +80,15 @@ export function limbAngle(from, to, out) {
 
 export const limbVector = (deg, out) => ({ x: Math.sin(rad(deg)) * out, y: Math.cos(rad(deg)) });
 
-export function neededPoints(pose) {
-  const kinds = pose.legs ? ['arm', 'leg'] : ['arm'];
-  return Object.values(SIDES).flatMap((s) => kinds.flatMap((k) => s[k]));
-}
-
+// Are all the body parts this pose needs in the picture?
 // Points must be in pixels: normalised 0-1 values would distort the angles.
-export function allVisible(pose, pts, width, height) {
-  return neededPoints(pose).every((i) => {
-    const p = pts[i];
-    return p && (p.visibility ?? 1) > 0.5 && p.x >= 0 && p.y >= 0 && p.x <= width && p.y <= height;
-  });
+export function allVisible(pose, pts, width, height, mirrored = false) {
+  return Object.entries(SIDES).every(([side, s]) => (pose.legs ? ['arm', 'leg'] : ['arm']).every((kind) => (
+    !targetFor(pose, kind, side, mirrored) || s[kind].every((i) => {
+      const p = pts[i];
+      return p && (p.visibility ?? 1) > 0.5 && p.x >= 0 && p.y >= 0 && p.x <= width && p.y <= height;
+    })
+  )));
 }
 
 // Which [upper, lower] target applies to this side of the body.
@@ -90,6 +102,7 @@ function scoreVariant(pose, pts, mirrored) {
   for (const [side, s] of Object.entries(SIDES)) {
     for (const kind of pose.legs ? ['arm', 'leg'] : ['arm']) {
       const target = targetFor(pose, kind, side, mirrored);
+      if (!target) continue;
       for (const part of [0, 1]) {
         const actual = limbAngle(pts[s[kind][part]], pts[s[kind][part + 1]], s.out);
         const error = diff(actual, target[part]);
@@ -104,9 +117,11 @@ function scoreVariant(pose, pts, mirrored) {
   return { score: Math.round(mean * 0.5 + worst.score * 0.5), worst, mirrored };
 }
 
-export function matchPose(pose, pts, preferMirrored = false) {
-  const keep = scoreVariant(pose, pts, preferMirrored);
-  const other = scoreVariant(pose, pts, !preferMirrored);
+// Returns the better mirror image, or null when neither is fully in view.
+export function matchPose(pose, pts, preferMirrored = false, inView = () => true) {
+  const [keep, other] = [preferMirrored, !preferMirrored]
+    .map((mirrored) => (inView(mirrored) ? scoreVariant(pose, pts, mirrored) : null));
+  if (!keep || !other) return keep ?? other;
   return other.score > keep.score + 8 ? other : keep; // margin stops the outline flickering
 }
 
