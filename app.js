@@ -23,11 +23,9 @@ let lastLook = 0;
 let free = false; // "No pose" is chosen: no outline, and the user presses the shutter
 let picked = false; // the user chose this pose, so a change of place must wait
 let mirrored = false;
-let voice = true;
 let running = false;
 let pauseUntil = 0; // short break after each photo so the user can relax
 let lastFrame = -1;
-let hint = '', hintSince = 0, lastSpoken = 0;
 let count = 0;
 
 async function loadModel() {
@@ -70,13 +68,6 @@ function explain(err) {
   return `Could not start: ${err.message}`;
 }
 
-function say(text) {
-  if (!voice || !window.speechSynthesis) return;
-  speechSynthesis.cancel();
-  speechSynthesis.speak(new SpeechSynthesisUtterance(text));
-  lastSpoken = performance.now();
-}
-
 function beep() {
   const osc = audio.createOscillator();
   const gain = audio.createGain();
@@ -88,16 +79,14 @@ function beep() {
   osc.stop(audio.currentTime + 0.15);
 }
 
-function setPose(i, intro = '') {
+function setPose(i) {
   index = i % poses.length;
   free = false;
   picked = false;
   pauseUntil = 0;
   mirrored = false;
-  hint = '';
   shutter.reset();
   $('name').textContent = poses[index].name;
-  say(intro + poses[index].name);
   showIdeas();
 }
 
@@ -168,15 +157,9 @@ function showIdeas() {
   });
 }
 
-function usePoses(list, intro) {
+function usePoses(list) {
   poses = list;
-  if (free) { index = 0; showIdeas(); } else setPose(0, intro);
-}
-
-function coach(text, now) {
-  if (text !== hint) { hint = text; hintSince = now; }
-  // Speak only advice that has lasted a moment, and not too often.
-  if (now - hintSince > 700 && now - lastSpoken > 4000) say(text);
+  if (free) { index = 0; showIdeas(); } else setPose(0);
 }
 
 // Looks at the background about once a second and switches to poses that suit it.
@@ -188,7 +171,7 @@ function detectPlace(now) {
   if (!seen || seen === place || picked || shutter.green) return; // never switch during a hold
   place = seen;
   $('auto').textContent = `Auto: ${place}`;
-  usePoses(SETS.Place[place], `${place}. `);
+  usePoses(SETS.Place[place]);
 }
 
 function processFrame(now) {
@@ -221,7 +204,6 @@ function processFrame(now) {
     const text = match ? hintFor(match.worst)
       : pose.legs ? 'Step back: show your whole body' : pose.style === 'Selfie' ? 'Show your free arm' : 'Step back: show both arms';
     show(text, false);
-    coach(text, now);
   }
 }
 
@@ -290,19 +272,12 @@ $('flip').onclick = async () => {
   shutter.reset();
   $('flip').disabled = false;
 };
-$('voice').onclick = () => {
-  voice = !voice;
-  if (!voice) window.speechSynthesis?.cancel();
-  $('voice').textContent = voice ? 'Voice on' : 'Voice off';
-  $('voice').setAttribute('aria-pressed', voice);
-};
 $('shoot').onclick = takePhoto;
 $('none').onclick = () => {
   free = true;
   picked = false;
   pauseUntil = 0;
   shutter.reset();
-  window.speechSynthesis?.cancel();
   $('name').textContent = 'No pose';
   showIdeas();
 };
@@ -314,5 +289,5 @@ $('ideas').onclick = () => {
   $('panel').hidden = !$('panel').hidden;
   $('ideas').ariaExpanded = !$('panel').hidden;
 };
-$('finish').onclick = () => { running = false; window.speechSynthesis?.cancel(); $('gallery').hidden = false; };
+$('finish').onclick = () => { running = false; $('gallery').hidden = false; };
 $('back').onclick = () => { $('gallery').hidden = true; if (!shutter.done) shutter.reset(); resume(); };
