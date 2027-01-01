@@ -6,7 +6,10 @@ A camera page that shows you a pose and takes the photo for you.
 - **Green**: you match. Hold still for 0.8 seconds and the photo is taken automatically.
 
 The Pose ideas panel shows cards to choose from: tap one to use it, Refresh for more, or No pose to
-shoot freely. There are 70 poses. Each place has five made for
+shoot freely. There are 70 poses for any age, body or gender: matching uses the
+direction of your arms and legs, not your size, and Gentle poses avoid deep bends and balancing. Copy a photo turns a
+photo you saved, from Pinterest for example, into a pose to copy; it is read on your device and not
+uploaded or kept after you close the page. Each place has five made for
 it, with a styling tip. The app detects where you are and suggests poses for that place: Beach,
 Mountain, City street, Landmark, Wall, Stairs, Café or indoors, or Park. Until it is sure, it shows
 general photo poses. You can also pick the place, or a style (Photo, Selfie, Gym, Dance, Yoga), from the menu. Either mirror image of a pose counts. If you are stuck for 8 seconds, the match

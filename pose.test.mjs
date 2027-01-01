@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ALL as POSES, SETS, SIDES, AutoShutter, allVisible, hintFor, limbVector, matchPose, targetFor } from './pose.js';
+import { ALL as POSES, SETS, SIDES, AutoShutter, allVisible, hintFor, limbVector, matchPose, poseFromPoints, targetFor } from './pose.js';
 import { PlaceTracker, placeScores } from './place.js';
 import { PLACE_NAMES } from './place-model.js';
 
@@ -140,4 +140,18 @@ test('every place has its own poses, each with a tip', () => {
   const own = POSES.filter((p) => p.tip);
   assert.equal(own.length, 40);
   assert.equal(new Set(POSES.map((p) => p.name)).size, POSES.length);
+});
+
+test('a pose read from a photo matches that photo, and its mirror image', () => {
+  for (const pose of POSES) {
+    const pts = body(pose);
+    const copy = poseFromPoints(pts, 1000, 1000);
+    assert.ok(matchPose(copy, pts).score >= 99, pose.name);
+    assert.ok(matchPose(copy, body(pose, { mirrored: true })).score >= 97, `${pose.name} mirrored`);
+  }
+});
+
+test('a photo with no visible arm gives no pose', () => {
+  const pts = body(named('Arms wide')).map((p) => ({ ...p, visibility: 0.1 }));
+  assert.equal(poseFromPoints(pts, 1000, 1000), null);
 });

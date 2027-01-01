@@ -11,7 +11,7 @@ export const POSES = [
   { style: 'Photo', name: 'Hands on hips', arms: [[45, -46], [45, -46]] },
   { style: 'Photo', name: 'One hand on hip', arms: [[45, -46], [8, 5]] },
   { style: 'Photo', name: 'Hand on chin', arms: [[10, -150], [8, 5]], reach: [0.4, 0.5] },
-  { style: 'Photo', name: 'Hand in hair', arms: [[135, -105], [8, 5]] },
+  { style: 'Photo', name: 'Hand on head', arms: [[135, -105], [8, 5]] },
   { style: 'Photo', name: 'Hands behind head', arms: [[135, -105], [135, -105]] },
   { style: 'Photo', name: 'Big wave', arms: [[95, 165], [8, 5]] },
   { style: 'Photo', name: 'Victory V', arms: [[155, 155], [155, 155]] },
@@ -26,7 +26,7 @@ export const POSES = [
   { style: 'Selfie', name: 'Selfie peace sign', arms: [[25, 165], null], hold: 'peace' },
   { style: 'Selfie', name: 'Selfie hand on cheek', arms: [[10, -155], null], reach: [0.35, 0.45] },
   { style: 'Selfie', name: 'Selfie with a coffee', arms: [[10, -90], null], reach: [0.5, 0.2], hold: 'cup' },
-  { style: 'Selfie', name: 'Selfie hand in hair', arms: [[135, -105], null] },
+  { style: 'Selfie', name: 'Selfie hand on head', arms: [[135, -105], null] },
   { style: 'Gym', name: 'Double biceps', arms: [[90, 180], [90, 180]] },
   { style: 'Gym', name: 'One-arm flex', arms: [[90, 180], [45, -46]] },
   { style: 'Gym', name: 'Overhead press', arms: [[172, 180], [172, 180]] },
@@ -51,7 +51,7 @@ export const PLACES = {
   Beach: [
     { name: 'Open to the waves', arms: [[95, 98], [95, 98]], stance: [[10, 4], [10, 4]], tip: 'Turn your back to the camera and face the water' },
     { name: 'Hold your sun hat', arms: [[140, -112], [12, 8]], stance: [[-4, -4], [14, 2]], head: 8, hold: 'hat', tip: 'Look out to sea, not at the camera' },
-    { name: 'Wind in your hair', arms: [[135, -105], [45, -46]], stance: [[12, 2], [-6, -4]], lean: 7, head: 10, tip: 'Face the wind and close your eyes' },
+    { name: 'Face the wind', arms: [[135, -105], [45, -46]], stance: [[12, 2], [-6, -4]], lean: 7, head: 10, tip: 'Hand on your head, eyes closed' },
     { name: 'Shade your eyes', arms: [[75, -118, 0.42, 0.5], [45, -46]], stance: [[4, 2], [16, -4]], tip: 'Search the horizon with a small smile' },
     { name: 'Barefoot stroll', arms: [[28, 15], [22, 40]], stance: [[14, 6], [-10, -28]], head: -8, tip: 'Walk slowly along the water and look down' },
   ],
@@ -95,7 +95,7 @@ export const PLACES = {
     { name: 'Sip and look away', arms: [[20, -152, 0.4, 0.42], [14, -86]], head: -6, hold: 'cup', tip: 'Cup near your lips, eyes to the side' },
     { name: 'Chin on both hands', arms: [[26, -146, 0.42, 0.42], [26, -146, 0.42, 0.42]], head: 8, tip: 'Elbows on the table, lean towards the camera' },
     { name: 'Read the menu', arms: [[14, -56, 0.5, 0.35], [14, -56, 0.5, 0.35]], head: -6, hold: 'book', tip: 'Look down at the page and smile a little' },
-    { name: 'Tuck your hair', arms: [[58, -150, 0.34, 0.5], [12, 6]], head: 10, tip: 'Fingers behind your ear, look at the table' },
+    { name: 'Hand by your ear', arms: [[58, -150, 0.34, 0.5], [12, 6]], head: 10, tip: 'Fingertips by your ear, look at the table' },
   ],
   Park: [
     { name: 'Twirl', arms: [[112, 148], [60, 40]], stance: [[4, 0], [22, -30]], lean: 6, tip: 'Spin slowly and laugh' },
@@ -107,7 +107,7 @@ export const PLACES = {
 };
 
 // Poses above that work anywhere. They open the Photo style, which is used until a place is found.
-const ANYWHERE = ['Hands in pockets', 'Fix your collar', 'The thinker', 'Hand on neck', 'Tuck your hair'];
+const ANYWHERE = ['Hands in pockets', 'Fix your collar', 'The thinker', 'Hand on neck', 'Hand by your ear'];
 
 // Every menu choice: { 'Place': { Beach: [poses] }, 'Style': { Photo: [poses] } }
 export const SETS = { Place: {}, Style: {} };
@@ -117,6 +117,10 @@ const simple = SETS.Style.Photo.filter((p) => !p.prop);
 for (const [place, own] of Object.entries(PLACES)) SETS.Place[place] = [...own, ...simple];
 const special = Object.values(PLACES).flat();
 SETS.Style.Photo = [...ANYWHERE.map((name) => special.find((p) => p.name === name)), ...SETS.Style.Photo];
+// No deep bends, balancing or arms held high, for people who want that at any age.
+const GENTLE = ['Hands in pockets', 'Breathe it in', 'Coffee on the go', 'Namaste', 'Peace sign',
+  'Hands on hips', 'Arms crossed', 'Hold your backpack', 'Hand on chin', 'Hand on railing'];
+SETS.Style['Gentle poses'] = GENTLE.map((name) => [...special, ...POSES].find((p) => p.name === name));
 export const ALL = [...special, ...POSES];
 
 // MediaPipe landmark numbers. `out` is the image direction pointing away from the body
@@ -206,6 +210,33 @@ export function hintFor({ side, kind, part, actual, target }) {
     return `${t.y < a.y ? 'Raise' : 'Lower'} your ${side} ${name}`;
   }
   return `Move your ${side} ${name} ${t.x > a.x ? 'out' : 'in'}`;
+}
+
+// Reads the pose out of a photo's body points (in pixels), or returns null if no arm is clear.
+export function poseFromPoints(pts, width, height) {
+  const seen = (ids) => ids.every((i) => (pts[i].visibility ?? 1) > 0.5
+    && pts[i].x >= 0 && pts[i].y >= 0 && pts[i].x <= width && pts[i].y <= height);
+  const mid = (a, b) => ({ x: (pts[a].x + pts[b].x) / 2, y: (pts[a].y + pts[b].y) / 2 });
+  const neck = mid(11, 12), hips = mid(23, 24);
+  const torso = Math.hypot(neck.x - hips.x, neck.y - hips.y);
+  const turn = facing(pts);
+  const limb = (side, kind) => {
+    const ids = SIDES[side][kind];
+    if (!torso || !seen(ids)) return null;
+    const angle = (i) => Math.round(limbAngle(pts[ids[i]], pts[ids[i + 1]], SIDES[side].out * turn));
+    const length = (i) => Math.hypot(pts[ids[i]].x - pts[ids[i + 1]].x, pts[ids[i]].y - pts[ids[i + 1]].y) / torso;
+    return [angle(0), angle(1), length(0), length(1)];
+  };
+  const arms = [limb('left', 'arm'), limb('right', 'arm')];
+  if (!arms[0] && !arms[1]) return null;
+  const pose = { arms };
+  const legs = [limb('left', 'leg'), limb('right', 'leg')];
+  if (legs[0] && legs[1]) pose.legs = legs;
+  if (seen([23, 24])) {
+    const lean = Math.round(diffSigned(180, limbAngle(hips, neck, turn)));
+    if (Math.abs(lean) >= 6) pose.lean = lean;
+  }
+  return pose;
 }
 
 export const GREEN_AT = 80;

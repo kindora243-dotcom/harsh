@@ -56,6 +56,7 @@ export function drawFigure(ctx, pose, person, mirrored, color) {
   let neck = mix(person[11], person[12], 0.5);
   const T = Math.hypot(neck.x - hips.x, neck.y - hips.y);
   if (!T) return;
+  const neck0 = neck;
   const turn = facing(person);
   const sideA = (mirrored ? -1 : 1) * turn; // image direction of side A
   const body = { 11: person[11], 12: person[12], 23: person[23], 24: person[24] };
@@ -92,18 +93,21 @@ export function drawFigure(ctx, pose, person, mirrored, color) {
     ctx.stroke();
   };
   const headTilt = ((pose.head ?? 0) * Math.PI * sideA) / 180;
+  // Children have bigger heads for their bodies, so fit the head to the person when the face is seen.
+  const nose = person[0];
+  const big = nose ? Math.min(1.5, Math.max(0.85, Math.hypot(nose.x - neck0.x, nose.y - neck0.y) / (T * 0.36))) : 1;
   const nod = (x, y) => { // a point on the head, turned around the base of the skull
-    const p = spot(x, y), base = spot(0, 1.2);
+    const p = spot(x * big, 1.2 + (y - 1.2) * big), base = spot(0, 1.2);
     const dx = p.x - base.x, dy = p.y - base.y, c = Math.cos(headTilt), n = Math.sin(headTilt);
     return { x: base.x + dx * c - dy * n, y: base.y + dx * n + dy * c };
   };
   const head = (grow) => {
     const top = nod(0, 1.47), jaw = nod(0, 1.36);
     ctx.beginPath();
-    ctx.ellipse(top.x, top.y, T * 0.16 + grow, T * 0.16 + grow, tilt + headTilt, 0, Math.PI * 2);
+    ctx.ellipse(top.x, top.y, T * 0.16 * big + grow, T * 0.16 * big + grow, tilt + headTilt, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
-    ctx.ellipse(jaw.x, jaw.y, T * 0.135 + grow, T * 0.185 + grow, tilt + headTilt, 0, Math.PI * 2);
+    ctx.ellipse(jaw.x, jaw.y, T * 0.135 * big + grow, T * 0.185 * big + grow, tilt + headTilt, 0, Math.PI * 2);
     ctx.fill();
   };
   const shapes = [torso, head, (g) => limb(ctx, spot(0, 1.0), spot(0, 1.25), T * 0.085, T * 0.07, g)];
@@ -226,9 +230,34 @@ const SCENES = {
   Park: [['#93bcd1', 0, 0, 1, 1], ['#3f6b43', 0, 0.3, 1, 0.35], ['#5d8f52', 0, 0.62, 1, 0.38]],
 };
 
+// A card for a pose copied from a photo: the photo, cropped around the person, with the outline on it.
+function drawPhotoCard(ctx, pose, w, h) {
+  const { image, points } = pose.photo;
+  const hips = mix(points[23], points[24], 0.5);
+  const neck = mix(points[11], points[12], 0.5);
+  const T = Math.hypot(neck.x - hips.x, neck.y - hips.y);
+  const scale = Math.max(w / image.width, h / image.height, Math.min((h * 0.26) / T, 4 * (h / image.height)));
+  const keep = (v, size, view) => Math.min(0, Math.max(view - size * scale, v));
+  const x = keep(w / 2 - hips.x * scale, image.width, w);
+  const y = keep(h * 0.52 - hips.y * scale, image.height, h);
+  ctx.drawImage(image, x, y, image.width * scale, image.height * scale);
+  ctx.fillStyle = '#0005';
+  ctx.fillRect(0, 0, w, h);
+  return points.map((p) => ({ x: p.x * scale + x, y: p.y * scale + y }));
+}
+
 export function drawCard(canvas, pose, place) {
   const w = canvas.width, h = canvas.height;
   const ctx = canvas.getContext('2d');
+  const figure = document.createElement('canvas');
+  figure.width = w;
+  figure.height = h;
+  if (pose.photo) {
+    const person = drawPhotoCard(ctx, pose, w, h);
+    drawFigure(figure.getContext('2d'), pose, person, false, '#fff');
+    ctx.drawImage(figure, 0, 0);
+    return;
+  }
   ctx.fillStyle = '#3a3f47';
   ctx.fillRect(0, 0, w, h);
   for (const [color, x, y, bw, bh] of SCENES[place] ?? []) {
@@ -243,9 +272,6 @@ export function drawCard(canvas, pose, place) {
   }
   ctx.fillStyle = '#0006'; // dim it so the white drawing stands out
   ctx.fillRect(0, 0, w, h);
-  const figure = document.createElement('canvas');
-  figure.width = w;
-  figure.height = h;
   // As large as fits: wide poses are drawn smaller.
   const full = pose.legs || pose.stance;
   const unit = standing(0, 0, 1);

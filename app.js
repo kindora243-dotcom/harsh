@@ -1,4 +1,4 @@
-import { ALL, SETS, AutoShutter, allVisible, hintFor, matchPose } from './pose.js';
+import { ALL, SETS, AutoShutter, allVisible, hintFor, matchPose, poseFromPoints } from './pose.js';
 import { PlaceTracker, placeScores } from './place.js';
 import { drawCard, drawFigure, standing } from './figure.js';
 
@@ -14,12 +14,13 @@ const ctx = overlay.getContext('2d');
 const shutter = new AutoShutter();
 const tracker = new PlaceTracker();
 
-let landmarker, embedder, stream;
+let vision, photoReader, landmarker, embedder, stream;
 let facing = 'user';
 let index = 0;
 let poses = SETS.Style.Photo; // the poses for the current place or style
 let place = null; // the detected place, in automatic mode
 let lastLook = 0;
+const mine = []; // poses copied from the user's own photos
 let free = false; // "No pose" is chosen: no outline, and the user presses the shutter
 let picked = false; // the user chose this pose, so a change of place must wait
 let mirrored = false;
@@ -31,6 +32,7 @@ let count = 0;
 async function loadModel() {
   const { FilesetResolver, PoseLandmarker } = await import(`${CDN}/vision_bundle.mjs`);
   const files = await FilesetResolver.forVisionTasks(`${CDN}/wasm`);
+  vision = { files, PoseLandmarker };
   loadPlaceModel(files); // not awaited: poses work without it
   const create = (delegate) => PoseLandmarker.createFromOptions(files, {
     baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numPoses: 1,
@@ -146,6 +148,36 @@ function showIdeas() {
   });
 }
 
+function notice(text) {
+  $('notice').textContent = text;
+  clearTimeout(notice.timer);
+  notice.timer = setTimeout(() => { $('notice').textContent = ''; }, 5000);
+}
+
+// Turns a saved photo into a pose to copy. The photo never leaves the device.
+async function addPhoto(file) {
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    return 'That file could not be opened as a photo.';
+  }
+  const image = document.createElement('canvas');
+  const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
+  image.width = Math.round(bitmap.width * scale);
+  image.height = Math.round(bitmap.height * scale);
+  image.getContext('2d').drawImage(bitmap, 0, 0, image.width, image.height);
+  photoReader ??= await vision.PoseLandmarker.createFromOptions(vision.files, {
+    baseOptions: { modelAssetPath: MODEL, delegate: 'CPU' }, runningMode: 'IMAGE', numPoses: 1,
+  });
+  const points = photoReader.detect(image).landmarks[0]
+    ?.map((p) => ({ x: p.x * image.width, y: p.y * image.height, visibility: p.visibility }));
+  const pose = points && poseFromPoints(points, image.width, image.height);
+  if (!pose) return 'No clear pose found. Use a photo of one person with an arm showing.';
+  mine.push({ ...pose, name: `My photo ${mine.length + 1}`, photo: { image, points } });
+  return '';
+}
+
 function usePoses(list) {
   poses = list;
   if (free) { index = 0; showIdeas(); } else setPose(0);
@@ -168,7 +200,7 @@ function processFrame(now) {
   if (overlay.width !== w || overlay.height !== h) { overlay.width = w; overlay.height = h; }
   const found = landmarker.detectForVideo(video, now).landmarks[0];
   if (now < pauseUntil) return;
-  if (shutter.done) setPose(index + 1);
+  if (shutter.done && poses.length > 1) setPose(index + 1);
   detectPlace(now);
 
   if (free) {
@@ -180,6 +212,12 @@ function processFrame(now) {
   const pts = found?.map((p) => ({ x: p.x * w, y: p.y * h, visibility: p.visibility }));
   const match = pts ? matchPose(pose, pts, mirrored, (m) => allVisible(pose, pts, w, h, m)) : null;
   if (match) mirrored = match.mirrored;
+  if (shutter.done) { // the only pose in the list: wait for a move, or it would never stop clicking
+    if (!match || match.score < 60) shutter.reset();
+    else show('Photo taken. Move to take another', false);
+    drawOutline(pose, pts, false);
+    return;
+  }
   const state = shutter.update(match ? match.score : null, now);
   drawOutline(pose, pts, state.green);
 
@@ -236,7 +274,9 @@ for (const [kind, sets] of Object.entries(SETS)) {
 $('set').onchange = () => {
   const [kind, name] = $('set').value.split('/');
   let list = ALL;
-  if (kind === 'auto') {
+  if (kind === 'mine') {
+    list = mine;
+  } else if (kind === 'auto') {
     place = null;
     tracker.reset();
     list = SETS.Style.Photo;
@@ -272,6 +312,30 @@ $('none').onclick = () => {
 $('refresh').onclick = () => {
   const next = (Math.floor(index / IDEAS) + 1) * IDEAS;
   setPose(next < poses.length ? next : 0);
+};
+$('copy').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const files = [...$('file').files];
+  $('file').value = ''; // so the same photo can be chosen again
+  const before = mine.length;
+  $('copy').disabled = true;
+  notice('Reading the pose…');
+  let problem = '';
+  try {
+    for (const file of files) problem = await addPhoto(file) || problem;
+  } catch (err) {
+    problem = `Could not read the photo: ${err.message}`;
+  }
+  $('copy').disabled = false;
+  notice(problem);
+  if (mine.length > before) {
+    $('mine').hidden = false;
+    $('set').value = 'mine';
+    poses = mine;
+    setPose(before);
+    picked = true;
+  }
+  video.play().catch(() => {}); // some phones pause the camera while choosing a photo
 };
 $('ideas').onclick = () => {
   $('panel').hidden = !$('panel').hidden;
