@@ -1,5 +1,5 @@
 // Draws poses as line-art people, for the camera outline and the Pose ideas cards.
-import { SIDES, limbVector, targetFor } from './pose.js';
+import { SIDES, facing, limbVector, targetFor } from './pose.js';
 
 const mix = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
 
@@ -42,20 +42,31 @@ function armPoints(pose, body, side, mirrored, T) {
   const target = targetFor(pose, 'arm', side, mirrored);
   if (!target) return null; // this arm is holding the phone
   const points = [body[SIDES[side].arm[0]]];
-  const lengths = [...(pose.reach ?? ARM), HAND];
+  const lengths = [...(target.length > 2 ? target.slice(2) : pose.reach ?? ARM), HAND];
   [target[0], target[1], target[1]].forEach((deg, i) => {
-    const v = limbVector(deg, SIDES[side].out);
+    const v = limbVector(deg, SIDES[side].out * facing(body));
     points.push({ x: points[i].x + v.x * T * lengths[i], y: points[i].y + v.y * T * lengths[i] });
   });
   return points; // shoulder, elbow, wrist, fingertips
 }
 
-// `body` holds points 11, 12 (shoulders) and 23, 24 (hips). Needs a canvas with nothing else on it.
-export function drawFigure(ctx, pose, body, mirrored, color) {
-  const neck = mix(body[11], body[12], 0.5);
-  const hips = mix(body[23], body[24], 0.5);
+// `person` holds points 11, 12 (shoulders) and 23, 24 (hips). Needs a canvas with nothing else on it.
+export function drawFigure(ctx, pose, person, mirrored, color) {
+  const hips = mix(person[23], person[24], 0.5);
+  let neck = mix(person[11], person[12], 0.5);
   const T = Math.hypot(neck.x - hips.x, neck.y - hips.y);
   if (!T) return;
+  const neck0 = neck;
+  const turn = facing(person);
+  const sideA = (mirrored ? -1 : 1) * turn; // image direction of side A
+  const body = { 11: person[11], 12: person[12], 23: person[23], 24: person[24] };
+  if (pose.lean) { // show the lean to copy, not the one the person has now
+    const v = limbVector(180 - pose.lean, sideA);
+    neck = { x: hips.x + v.x * T, y: hips.y + v.y * T };
+    const half = Math.hypot(body[11].x - body[12].x, body[11].y - body[12].y) / 2;
+    body[11] = { x: neck.x - v.y * half * turn, y: neck.y + v.x * half * turn };
+    body[12] = { x: neck.x + v.y * half * turn, y: neck.y - v.x * half * turn };
+  }
   const line = Math.max(2, T * 0.026);
   const up = { x: (neck.x - hips.x) / T, y: (neck.y - hips.y) / T };
   // A point `x` torso lengths to the person's left of the spine and `y` above the hips.
@@ -81,23 +92,34 @@ export function drawFigure(ctx, pose, body, mirrored, color) {
     ctx.lineWidth = Math.max(0.01, (T * 0.03 + grow) * 2);
     ctx.stroke();
   };
+  const headTilt = ((pose.head ?? 0) * Math.PI * sideA) / 180;
+  // Children have bigger heads for their bodies, so fit the head to the person when the face is seen.
+  const nose = person[0];
+  const big = nose ? Math.min(1.5, Math.max(0.85, Math.hypot(nose.x - neck0.x, nose.y - neck0.y) / (T * 0.36))) : 1;
+  const nod = (x, y) => { // a point on the head, turned around the base of the skull
+    const p = spot(x * big, 1.2 + (y - 1.2) * big), base = spot(0, 1.2);
+    const dx = p.x - base.x, dy = p.y - base.y, c = Math.cos(headTilt), n = Math.sin(headTilt);
+    return { x: base.x + dx * c - dy * n, y: base.y + dx * n + dy * c };
+  };
   const head = (grow) => {
-    const top = spot(0, 1.47), jaw = spot(0, 1.36);
+    const top = nod(0, 1.47), jaw = nod(0, 1.36);
     ctx.beginPath();
-    ctx.ellipse(top.x, top.y, T * 0.16 + grow, T * 0.16 + grow, tilt, 0, Math.PI * 2);
+    ctx.ellipse(top.x, top.y, T * 0.16 * big + grow, T * 0.16 * big + grow, tilt + headTilt, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
-    ctx.ellipse(jaw.x, jaw.y, T * 0.135 + grow, T * 0.185 + grow, tilt, 0, Math.PI * 2);
+    ctx.ellipse(jaw.x, jaw.y, T * 0.135 * big + grow, T * 0.185 * big + grow, tilt + headTilt, 0, Math.PI * 2);
     ctx.fill();
   };
   const shapes = [torso, head, (g) => limb(ctx, spot(0, 1.0), spot(0, 1.25), T * 0.085, T * 0.07, g)];
   for (const side of ['left', 'right']) {
-    const out = SIDES[side].out;
-    const target = pose.legs ? targetFor(pose, 'leg', side, mirrored) : [2, 1];
+    const out = SIDES[side].out * turn;
+    const first = (side === 'left') !== mirrored;
+    const target = (pose.legs ?? pose.stance)?.[first ? 0 : 1] ?? [2, 1];
+    const lengths = target.length > 2 ? target.slice(2) : [0.8, 0.8];
     const points = [body[SIDES[side].leg[0]]];
-    target.forEach((deg, i) => {
+    target.slice(0, 2).forEach((deg, i) => {
       const v = limbVector(deg, out);
-      points.push({ x: points[i].x + v.x * T * 0.8, y: points[i].y + v.y * T * 0.8 });
+      points.push({ x: points[i].x + v.x * T * lengths[i], y: points[i].y + v.y * T * lengths[i] });
     });
     const [hip, knee, foot] = points;
     shapes.push((g) => limb(ctx, hip, knee, T * 0.15, T * 0.09, g));
@@ -114,19 +136,33 @@ export function drawFigure(ctx, pose, body, mirrored, color) {
     ctx.stroke();
   };
   ctx.save();
-  if (!pose.legs) { // legs are free, so the drawing stops at the thighs
+  if (!pose.legs && !pose.stance) { // legs are free, so the drawing stops at the thighs
     ctx.beginPath();
     ctx.rect(0, 0, ctx.canvas.width, hips.y + T * 0.55);
     ctx.clip();
   }
+  if (pose.seat) {
+    detail(() => {
+      for (const y of [0.16, 0.62]) {
+        ctx.moveTo(hips.x - T * 0.95, hips.y + T * y);
+        ctx.lineTo(hips.x + T * 0.95, hips.y + T * y);
+      }
+    });
+  }
   outline(ctx, shapes, color, line);
+  const hat = pose.hold === 'hat';
+  if (hat) {
+    outline(ctx, [(g) => limb(ctx, nod(0, 1.56), nod(0, 1.66), T * 0.17, T * 0.13, g)], color, line);
+    outline(ctx, [(g) => limb(ctx, nod(-0.34, 1.52), nod(0.34, 1.52), T * 0.035, T * 0.035, g)], color, line);
+  }
   detail(() => { // hairline, collar, belt
-    for (const [x, y, cy] of [[0.15, 1.45, 1.66], [0.13, 1.08, 0.9], [hw + 0.12, 0.1, 0.06]]) {
-      const a = spot(-x, y), c = spot(0, cy), b = spot(x, y);
+    for (const [x, y, cy, at] of [...(hat ? [] : [[0.15, 1.45, 1.66, nod]]), [0.13, 1.08, 0.9, spot], [hw + 0.12, 0.1, 0.06, spot]]) {
+      const a = at(-x, y), c = at(0, cy), b = at(x, y);
       ctx.moveTo(a.x, a.y);
       ctx.quadraticCurveTo(c.x, c.y, b.x, b.y);
     }
   });
+  let held;
   for (const side of ['left', 'right']) {
     const points = armPoints(pose, body, side, mirrored, T);
     if (!points) continue;
@@ -152,8 +188,9 @@ export function drawFigure(ctx, pose, body, mirrored, color) {
       ctx.moveTo(p.x - Math.sin(angle) * r, p.y + Math.cos(angle) * r);
       ctx.lineTo(p.x + Math.sin(angle) * r, p.y - Math.cos(angle) * r);
     });
-    if (pose.hold && side === (mirrored ? 'right' : 'left')) drawHeld(ctx, pose.hold, tip, T, color, line);
+    if (pose.hold && !hat && side === (mirrored ? 'right' : 'left')) held = () => drawHeld(ctx, pose.hold, tip, T, color, line);
   }
+  held?.(); // last, so it is in front of both hands
   ctx.restore();
 }
 
@@ -162,6 +199,18 @@ function drawHeld(ctx, what, at, T, color, line) {
     for (const lean of [-0.07, 0.07]) {
       const end = { x: at.x + lean * T, y: at.y - T * 0.15 };
       outline(ctx, [(g) => limb(ctx, at, end, T * 0.02, T * 0.018, g)], color, line * 0.7);
+    }
+  } else if (what === 'flower') {
+    outline(ctx, [(g) => limb(ctx, at, { x: at.x, y: at.y + T * 0.2 }, T * 0.012, T * 0.012, g)], color, line * 0.7);
+    for (let i = 0; i < 5; i++) {
+      const petal = { x: at.x + Math.sin(i * 1.257) * T * 0.055, y: at.y - Math.cos(i * 1.257) * T * 0.055 };
+      outline(ctx, [(g) => limb(ctx, petal, petal, T * 0.035, T * 0.035, g)], color, line * 0.7);
+    }
+  } else if (what === 'book') {
+    for (const dx of [-0.17, 0.17]) {
+      outline(ctx, [(g) => {
+        ctx.fillRect(at.x + (dx - 0.17) * T - g, at.y - T * 0.28 - g, T * 0.34 + g * 2, T * 0.34 + g * 2);
+      }], color, line);
     }
   } else {
     const cup = { x: at.x, y: at.y - T * 0.07 };
@@ -181,9 +230,34 @@ const SCENES = {
   Park: [['#93bcd1', 0, 0, 1, 1], ['#3f6b43', 0, 0.3, 1, 0.35], ['#5d8f52', 0, 0.62, 1, 0.38]],
 };
 
+// A card for a pose copied from a photo: the photo, cropped around the person, with the outline on it.
+function drawPhotoCard(ctx, pose, w, h) {
+  const { image, points } = pose.photo;
+  const hips = mix(points[23], points[24], 0.5);
+  const neck = mix(points[11], points[12], 0.5);
+  const T = Math.hypot(neck.x - hips.x, neck.y - hips.y);
+  const scale = Math.max(w / image.width, h / image.height, Math.min((h * 0.26) / T, 4 * (h / image.height)));
+  const keep = (v, size, view) => Math.min(0, Math.max(view - size * scale, v));
+  const x = keep(w / 2 - hips.x * scale, image.width, w);
+  const y = keep(h * 0.52 - hips.y * scale, image.height, h);
+  ctx.drawImage(image, x, y, image.width * scale, image.height * scale);
+  ctx.fillStyle = '#0005';
+  ctx.fillRect(0, 0, w, h);
+  return points.map((p) => ({ x: p.x * scale + x, y: p.y * scale + y }));
+}
+
 export function drawCard(canvas, pose, place) {
   const w = canvas.width, h = canvas.height;
   const ctx = canvas.getContext('2d');
+  const figure = document.createElement('canvas');
+  figure.width = w;
+  figure.height = h;
+  if (pose.photo) {
+    const person = drawPhotoCard(ctx, pose, w, h);
+    drawFigure(figure.getContext('2d'), pose, person, false, '#fff');
+    ctx.drawImage(figure, 0, 0);
+    return;
+  }
   ctx.fillStyle = '#3a3f47';
   ctx.fillRect(0, 0, w, h);
   for (const [color, x, y, bw, bh] of SCENES[place] ?? []) {
@@ -198,15 +272,16 @@ export function drawCard(canvas, pose, place) {
   }
   ctx.fillStyle = '#0006'; // dim it so the white drawing stands out
   ctx.fillRect(0, 0, w, h);
-  const figure = document.createElement('canvas');
-  figure.width = w;
-  figure.height = h;
   // As large as fits: wide poses are drawn smaller.
+  const full = pose.legs || pose.stance;
   const unit = standing(0, 0, 1);
-  const spread = Math.max(...['left', 'right'].flatMap((side) => (armPoints(pose, unit, side, false, 1) ?? [])
-    .map((p) => Math.abs(p.x))), pose.legs ? 1 : 0);
-  const torso = Math.min(h * (pose.legs ? 0.235 : 0.33), (w * 0.46) / (spread + 0.05));
-  const body = standing(w / 2, h * (pose.legs ? 0.53 : 0.8), torso);
+  const points = ['left', 'right'].flatMap((side) => armPoints(pose, unit, side, false, 1) ?? []);
+  const lean = Math.sin(((pose.lean ?? 0) * Math.PI) / 180);
+  const spread = Math.max(...points.map((p) => Math.abs(p.x + lean)), full ? 0.9 : 0);
+  const height = Math.max(...points.map((p) => -p.y), 1.65);
+  const hipY = h * (full ? 0.53 : 0.8);
+  const torso = Math.min(h * (full ? 0.25 : 0.33), (w * 0.46) / (spread + 0.05), (hipY * 0.96) / (height + 0.05));
+  const body = standing(w / 2, hipY, torso);
   drawFigure(figure.getContext('2d'), pose, body, false, '#fff');
   ctx.drawImage(figure, 0, 0);
 }

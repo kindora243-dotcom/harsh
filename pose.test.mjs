@@ -1,20 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { POSES, SETS, SIDES, AutoShutter, allVisible, hintFor, limbVector, matchPose, targetFor } from './pose.js';
+import { ALL as POSES, SETS, SIDES, AutoShutter, allVisible, hintFor, limbVector, matchPose, poseFromPoints, targetFor } from './pose.js';
 import { PlaceTracker, placeScores } from './place.js';
 import { PLACE_NAMES } from './place-model.js';
 
 // Builds body points that hold a pose exactly.
 function body(pose, { mirrored = false, size = 100 } = {}) {
   const pts = [];
-  const start = { 11: [33, 0], 12: [-33, 0], 23: [20, 100], 24: [-20, 100] };
+  const tilt = ((pose.lean ?? 0) * Math.PI * (mirrored ? -1 : 1)) / 180;
+  const x = Math.sin(tilt) * 100, y = 100 - Math.cos(tilt) * 100;
+  const start = { 11: [x + 33, y], 12: [x - 33, y], 23: [20, 100], 24: [-20, 100] };
   for (const [side, s] of Object.entries(SIDES)) {
     for (const kind of ['arm', 'leg']) {
       const target = kind === 'leg' && !pose.legs ? [0, 0] : targetFor(pose, kind, side, mirrored) ?? [0, 0];
       const [x, y] = start[s[kind][0]];
       let p = { x: 500 + (x * size) / 100, y: 400 + (y * size) / 100 };
       pts[s[kind][0]] = p;
-      target.forEach((deg, part) => {
+      target.slice(0, 2).forEach((deg, part) => {
         const v = limbVector(deg, s.out);
         p = { x: p.x + v.x * size * 0.6, y: p.y + v.y * size * 0.6 };
         pts[s[kind][part + 1]] = p;
@@ -33,10 +35,11 @@ test('each pose matches itself, mirrored and at any size', () => {
   }
 });
 
-test('no pose turns green for another in the same menu choice', () => {
+test('no pose turns green for another card shown with it', () => {
   const sets = Object.values(SETS).flatMap((s) => Object.values(s));
   for (const set of sets) for (const a of set) for (const b of set) {
-    if (a !== b) assert.ok(matchPose(a, body(b)).score < 65, `${b.name} passed as ${a.name}`);
+    const together = Math.floor(set.indexOf(a) / 5) === Math.floor(set.indexOf(b) / 5);
+    if (a !== b && together) assert.ok(matchPose(a, body(b)).score < 65, `${b.name} passed as ${a.name}`);
   }
 });
 
@@ -118,4 +121,37 @@ test('a selfie needs only the free arm in view, on either side', () => {
     assert.equal(m.mirrored, mirrored);
   }
   assert.equal(matchPose(pose, body(pose), false, () => false), null);
+});
+
+test('a pose also matches with your back to the camera', () => {
+  const pose = named('Ta-da!');
+  const pts = body(pose).map((p) => ({ x: 1000 - p.x, y: p.y })); // seen from behind, left is on the left
+  assert.equal(matchPose(pose, pts).score, 100);
+});
+
+test('standing straight does not pass for a leaning pose, and the hint says which way', () => {
+  const pose = named('Shoulder lean');
+  const m = matchPose(pose, body({ ...pose, lean: 0 }));
+  assert.ok(m.score < 85);
+  assert.equal(hintFor(m.worst), 'Lean to your left');
+});
+
+test('every place has its own poses, each with a tip', () => {
+  const own = POSES.filter((p) => p.tip);
+  assert.equal(own.length, 40);
+  assert.equal(new Set(POSES.map((p) => p.name)).size, POSES.length);
+});
+
+test('a pose read from a photo matches that photo, and its mirror image', () => {
+  for (const pose of POSES) {
+    const pts = body(pose);
+    const copy = poseFromPoints(pts, 1000, 1000);
+    assert.ok(matchPose(copy, pts).score >= 99, pose.name);
+    assert.ok(matchPose(copy, body(pose, { mirrored: true })).score >= 97, `${pose.name} mirrored`);
+  }
+});
+
+test('a photo with no visible arm gives no pose', () => {
+  const pts = body(named('Arms wide')).map((p) => ({ ...p, visibility: 0.1 }));
+  assert.equal(poseFromPoints(pts, 1000, 1000), null);
 });
