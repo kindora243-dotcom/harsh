@@ -1,4 +1,4 @@
-import { POSES, SETS, AutoShutter, allVisible, hintFor, matchPose } from './pose.js';
+import { ALL, SETS, AutoShutter, allVisible, hintFor, matchPose } from './pose.js';
 import { PlaceTracker, placeScores } from './place.js';
 import { drawCard, drawFigure, standing } from './figure.js';
 
@@ -76,6 +76,7 @@ function setPose(i) {
   mirrored = false;
   shutter.reset();
   $('name').textContent = poses[index].name;
+  $('tip').textContent = poses[index].tip ?? '';
   showIdeas();
 }
 
@@ -234,7 +235,7 @@ for (const [kind, sets] of Object.entries(SETS)) {
 }
 $('set').onchange = () => {
   const [kind, name] = $('set').value.split('/');
-  let list = POSES;
+  let list = ALL;
   if (kind === 'auto') {
     place = null;
     tracker.reset();
@@ -265,6 +266,7 @@ $('none').onclick = () => {
   pauseUntil = 0;
   shutter.reset();
   $('name').textContent = 'No pose';
+  $('tip').textContent = '';
   showIdeas();
 };
 $('refresh').onclick = () => {
